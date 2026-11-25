@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatEUR } from "@/lib/utils";
 import { MIN_ORDER, SHIPPING_COST, FREE_SHIPPING_THRESHOLD } from "@/data/products";
+import { BF_THRESHOLD } from "@/lib/blackFriday";
 import { T } from "@/lib/i18n";
 
 interface Props {
@@ -11,9 +12,12 @@ interface Props {
   t: T;
   promoCode: string | null;
   onPromoChange: (code: string | null) => void;
+  bfActive: boolean;
+  cosmeticTotal: number;
+  bfDiscount: number;
 }
 
-export default function OrderBar({ subtotal, onSubmit, t, promoCode, onPromoChange }: Props) {
+export default function OrderBar({ subtotal, onSubmit, t, promoCode, onPromoChange, bfActive, cosmeticTotal, bfDiscount }: Props) {
   const [promoOpen, setPromoOpen] = useState(false);
   const [promoInput, setPromoInput] = useState("");
   const [promoError, setPromoError] = useState(false);
@@ -59,8 +63,17 @@ export default function OrderBar({ subtotal, onSubmit, t, promoCode, onPromoChan
         <div className="mb-2.5 space-y-1.5">
           <div className="flex justify-between items-center text-sm">
             <span style={{ color: "#bba8a1" }}>{t.sousTotal} <span className="text-[10px]">({t.priceNote})</span></span>
-            <span className="font-semibold">{formatEUR(subtotal)}</span>
+            <span className="font-semibold">{formatEUR(subtotal + bfDiscount)}</span>
           </div>
+          {bfDiscount > 0 && (
+            <div className="flex justify-between items-center text-sm font-semibold">
+              <span>{t.bfLine}</span>
+              <span>−{formatEUR(bfDiscount)}</span>
+            </div>
+          )}
+          {bfActive && bfDiscount === 0 && cosmeticTotal > 0 && (
+            <p className="text-[10px] font-semibold">{t.bfMissing(formatEUR(BF_THRESHOLD - cosmeticTotal))}</p>
+          )}
           <div className="flex justify-between items-center text-sm">
             <span style={{ color: "#bba8a1" }}>{t.port}</span>
             <span className="font-semibold">

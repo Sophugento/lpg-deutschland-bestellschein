@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isValidPromo, normalizePromo } from "@/lib/promo";
+import { BF_CATEGORIES, blackFridayDiscount } from "@/lib/blackFriday";
+import { SHIPPING_COST, FREE_SHIPPING_THRESHOLD } from "@/data/products";
 
 interface OrderLine {
   ref: string;
@@ -9,6 +11,7 @@ interface OrderLine {
   qty: number;
   unitPrice: number;
   retailPrice?: number;
+  category?: string;
   freeQty: number;
   lineTotal: number;
   description?: string;
@@ -45,6 +48,7 @@ interface OrderPayload {
   shipping: number;
   total: number;
   promoCode?: string | null;
+  bfDiscount?: number;
 }
 
 function eur(n: number) {
@@ -52,7 +56,7 @@ function eur(n: number) {
 }
 
 function buildHtml(payload: OrderPayload): string {
-  const { contact, deliveryAddress, orderLines, subtotal, shipping, total, promoCode } = payload;
+  const { contact, deliveryAddress, orderLines, subtotal, shipping, total, promoCode, bfDiscount = 0 } = payload;
   const date = new Date().toLocaleDateString("de-DE", {
     day: "2-digit",
     month: "2-digit",
@@ -153,7 +157,8 @@ function buildHtml(payload: OrderPayload): string {
       </table>
 
       <table style="width:100%;border-collapse:collapse;margin-top:16px">
-        <tr><td style="padding:5px 0;font-size:13px;color:#666">${labels.subtotal}</td><td style="font-size:13px;text-align:right">${eur(subtotal)}</td></tr>
+        <tr><td style="padding:5px 0;font-size:13px;color:#666">${labels.subtotal}</td><td style="font-size:13px;text-align:right">${eur(subtotal + bfDiscount)}</td></tr>
+        ${bfDiscount > 0 ? `<tr><td style="padding:5px 0;font-size:13px;font-weight:700">Black Friday −20 % (Körper / Gesicht / Nahrungsergänzung)</td><td style="font-size:13px;font-weight:700;text-align:right">−${eur(bfDiscount)}</td></tr>` : ""}
         <tr><td style="padding:5px 0;font-size:13px;color:#666">${labels.shipping}</td><td style="font-size:13px;text-align:right">${shipping === 0 ? labels.shippingFree : eur(shipping)}</td></tr>
         ${promoCode ? `<tr><td colspan="2" style="padding:6px 8px;font-size:12px;background:#fff8e6;border-left:3px solid #f5c542;color:#5c4400"><strong>Promo-Code ${promoCode}</strong> — kein Mindestbestellwert, Porto gratis</td></tr>` : ""}
         <tr><td style="padding:10px 0 4px;font-size:16px;font-weight:700;border-top:2px solid #ded5d1">${labels.grandTotal}</td><td style="padding:10px 0 4px;font-size:16px;font-weight:700;text-align:right;border-top:2px solid #ded5d1;color:#d598aa">${eur(total)}</td></tr>
@@ -171,7 +176,7 @@ function buildHtml(payload: OrderPayload): string {
 }
 
 function buildConfirmHtml(payload: OrderPayload): string {
-  const { contact, orderLines, subtotal, shipping, total } = payload;
+  const { contact, orderLines, subtotal, shipping, total, bfDiscount = 0 } = payload;
   const date = new Date().toLocaleDateString("de-DE", {
     day: "2-digit", month: "2-digit", year: "numeric",
   });
@@ -226,8 +231,12 @@ function buildConfirmHtml(payload: OrderPayload): string {
         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px">
           <tr>
             <td style="padding:5px 0;font-size:13px;color:#666666;font-family:Arial,sans-serif">Zwischensumme</td>
-            <td style="padding:5px 0;font-size:13px;text-align:right;font-family:Arial,sans-serif">${eur(subtotal)}</td>
+            <td style="padding:5px 0;font-size:13px;text-align:right;font-family:Arial,sans-serif">${eur(subtotal + bfDiscount)}</td>
           </tr>
+          ${bfDiscount > 0 ? `<tr>
+            <td style="padding:5px 0;font-size:13px;font-weight:700;color:#2d2020;font-family:Arial,sans-serif">Black Friday −20 %</td>
+            <td style="padding:5px 0;font-size:13px;font-weight:700;text-align:right;font-family:Arial,sans-serif">−${eur(bfDiscount)}</td>
+          </tr>` : ""}
           <tr>
             <td style="padding:5px 0;font-size:13px;color:#666666;font-family:Arial,sans-serif">Porto</td>
             <td style="padding:5px 0;font-size:13px;text-align:right;font-family:Arial,sans-serif">${shipping === 0 ? "Gratis" : eur(shipping)}</td>
@@ -271,14 +280,17 @@ function buildConfirmHtml(payload: OrderPayload): string {
 
 export async function POST(req: NextRequest) {
   const payload: OrderPayload = await req.json();
-  // Never trust the client: only a valid code waives shipping
-  if (isValidPromo(payload.promoCode)) {
-    payload.promoCode = normalizePromo(payload.promoCode);
-    payload.shipping = 0;
-    payload.total = payload.subtotal;
-  } else {
-    payload.promoCode = null;
-  }
+  // Never trust the client: recompute discount and totals from the lines, using server time
+  payload.promoCode = isValidPromo(payload.promoCode) ? normalizePromo(payload.promoCode) : null;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const linesTotal = round(payload.orderLines.reduce((s, l) => s + l.lineTotal, 0));
+  const cosmeticTotal = round(
+    payload.orderLines.filter((l) => l.category && BF_CATEGORIES.includes(l.category)).reduce((s, l) => s + l.lineTotal, 0)
+  );
+  payload.bfDiscount = blackFridayDiscount(cosmeticTotal);
+  payload.subtotal = round(linesTotal - payload.bfDiscount);
+  payload.shipping = payload.promoCode || payload.subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_COST;
+  payload.total = round(payload.subtotal + payload.shipping);
   const { contact, orderLines } = payload;
 
   if (!contact.email || !contact.firstName || orderLines.length === 0) {

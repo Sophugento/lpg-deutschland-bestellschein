@@ -71,6 +71,10 @@ export const T = {
   promoInvalid: "Ungültiger Code",
   promoActive: (code: string) => `Promo-Code ${code}: kein Mindestbestellwert, Porto gratis`,
   promoRemove: "Entfernen",
+  bfBanner: "Auf alle Körper-, Gesichts- und Nahrungsergänzungsprodukte ab 500 € Einkaufswert (netto) in diesen Kategorien",
+  bfDates: "26.11. ab 8:00 Uhr bis 30.11. um 24:00 Uhr",
+  bfLine: "Black Friday −20 %",
+  bfMissing: (missing: string) => `Black Friday: noch ${missing} Körper / Gesicht / Nahrungsergänzung bis −20 %`,
 
   modalTitle: "Bestellung abschliessen",
   coordTitle: "Ihre Kontaktdaten",

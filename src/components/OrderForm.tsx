@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { calcPromoRevente, calcPromoCabine } from "@/lib/utils";
+import { BF_CATEGORIES, blackFridayDiscount, isBlackFridayActive } from "@/lib/blackFriday";
 import { T } from "@/lib/i18n";
 import { Catalog } from "@/lib/catalog";
 import CategorySection from "@/components/CategorySection";
@@ -34,19 +35,30 @@ export default function OrderForm({ catalog }: Props) {
     setOfferQtys((q) => ({ ...q, [id]: qty }));
   }
 
-  const subtotal = useMemo(() => {
-    const productTotal = products.reduce((sum, p) => {
+  const bfActive = isBlackFridayActive();
+
+  const { subtotal, cosmeticTotal, bfDiscount } = useMemo(() => {
+    let productTotal = 0;
+    let cosmeticTotal = 0;
+    for (const p of products) {
       const qty = quantities[p.ref] || 0;
-      if (qty === 0) return sum;
+      if (qty === 0) continue;
       const promoFn = p.type === "professionnel" ? calcPromoCabine : calcPromoRevente;
       const { paid } = p.promoEligible ? promoFn(qty) : { paid: qty };
-      return sum + paid * p.price;
-    }, 0);
+      productTotal += paid * p.price;
+      if (BF_CATEGORIES.includes(p.category)) cosmeticTotal += paid * p.price;
+    }
     const offerTotal = offers.reduce(
       (sum, o) => sum + (offerQtys[o.id] || 0) * o.price,
       0
     );
-    return Math.round((productTotal + offerTotal) * 100) / 100;
+    cosmeticTotal = Math.round(cosmeticTotal * 100) / 100;
+    const bfDiscount = blackFridayDiscount(cosmeticTotal);
+    return {
+      subtotal: Math.round((productTotal + offerTotal - bfDiscount) * 100) / 100,
+      cosmeticTotal,
+      bfDiscount,
+    };
   }, [quantities, offerQtys, products, offers]);
 
   const categories = useMemo(
@@ -92,6 +104,19 @@ export default function OrderForm({ catalog }: Props) {
           </svg>
         </button>
       </header>
+
+      {bfActive && (
+        <div
+          className="mx-4 mt-4 rounded-xl px-4 py-3 text-center"
+          style={{ backgroundColor: "#111111", color: "white" }}
+        >
+          <p className="text-lg font-extrabold tracking-widest">BLACK FRIDAY · −20 %</p>
+          <p className="text-xs mt-1" style={{ color: "#f0cad6" }}>
+            {t.bfBanner}
+          </p>
+          <p className="text-[10px] mt-1" style={{ color: "#bba8a1" }}>{t.bfDates}</p>
+        </div>
+      )}
 
       {/* Règles */}
       <div
@@ -162,6 +187,9 @@ export default function OrderForm({ catalog }: Props) {
         t={t}
         promoCode={promoCode}
         onPromoChange={setPromoCode}
+        bfActive={bfActive}
+        cosmeticTotal={cosmeticTotal}
+        bfDiscount={bfDiscount}
       />
 
       {priceListOpen && (
@@ -178,6 +206,7 @@ export default function OrderForm({ catalog }: Props) {
           offerQtys={offerQtys}
           subtotal={subtotal}
           promoCode={promoCode}
+          bfDiscount={bfDiscount}
           t={t}
           lang={lang}
         />

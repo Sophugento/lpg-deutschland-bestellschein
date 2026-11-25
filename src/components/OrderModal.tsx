@@ -35,6 +35,7 @@ interface Props {
   offerQtys: Record<string, number>;
   subtotal: number;
   promoCode: string | null;
+  bfDiscount: number;
   t: T;
   lang: "de";
 }
@@ -50,6 +51,7 @@ export default function OrderModal({
   offerQtys,
   subtotal,
   promoCode,
+  bfDiscount,
   t,
 }: Props) {
   const [c, setC] = useState<ContactInfo>({
@@ -128,6 +130,7 @@ export default function OrderModal({
           qty,
           unitPrice: p.price,
           retailPrice: p.retailPrice,
+          category: p.category,
           freeQty: free,
           lineTotal: paid * p.price,
         };
@@ -150,6 +153,7 @@ export default function OrderModal({
           shipping,
           total,
           promoCode,
+          bfDiscount,
         }),
       });
       if (!res.ok) throw new Error(await res.text());
@@ -209,6 +213,12 @@ export default function OrderModal({
                 })}
               </div>
               <div className="mt-3 pt-3 border-t space-y-1" style={{ borderColor: "#ded5d1" }}>
+                {bfDiscount > 0 && (
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span>{t.bfLine}</span>
+                    <span>−{formatEUR(bfDiscount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-xs">
                   <span style={{ color: "#bba8a1" }}>{t.shippingLabel}</span>
                   <span>{shipping === 0 ? t.shippingFree : formatEUR(SHIPPING_COST)}</span>
@@ -289,8 +299,14 @@ export default function OrderModal({
             <div className="mt-3 pt-3 border-t space-y-1" style={{ borderColor: "#ded5d1" }}>
               <div className="flex justify-between text-xs">
                 <span style={{ color: "#bba8a1" }}>{t.sousTotal}</span>
-                <span>{formatEUR(subtotal)}</span>
+                <span>{formatEUR(subtotal + bfDiscount)}</span>
               </div>
+              {bfDiscount > 0 && (
+                <div className="flex justify-between text-xs font-semibold">
+                  <span>{t.bfLine}</span>
+                  <span>−{formatEUR(bfDiscount)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-xs">
                 <span style={{ color: "#bba8a1" }}>{t.shippingLabel}</span>
                 <span>{shipping === 0 ? t.shippingFree : formatEUR(SHIPPING_COST)}</span>
