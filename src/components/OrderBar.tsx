@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { formatEUR } from "@/lib/utils";
 import { MIN_ORDER, SHIPPING_COST, FREE_SHIPPING_THRESHOLD } from "@/data/products";
 import { BF_THRESHOLD } from "@/lib/blackFriday";
@@ -22,6 +22,16 @@ export default function OrderBar({ subtotal, onSubmit, t, promoCode, onPromoChan
   const [promoInput, setPromoInput] = useState("");
   const [promoError, setPromoError] = useState(false);
   const [checking, setChecking] = useState(false);
+  // The bar is fixed, so reserve its real height at the end of the page (it grows with promo/Black Friday lines)
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barHeight, setBarHeight] = useState(0);
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBarHeight(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const shipping = promoCode || subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : SHIPPING_COST;
   const total = subtotal + shipping;
@@ -55,7 +65,10 @@ export default function OrderBar({ subtotal, onSubmit, t, promoCode, onPromoChan
   }
 
   return (
+    <>
+    <div style={{ height: barHeight + 16 }} aria-hidden />
     <div
+      ref={barRef}
       className="fixed bottom-0 left-0 right-0 z-50 shadow-xl"
       style={{ backgroundColor: "white", borderTop: "1px solid #ded5d1" }}
     >
@@ -146,5 +159,6 @@ export default function OrderBar({ subtotal, onSubmit, t, promoCode, onPromoChan
         </button>
       </div>
     </div>
+    </>
   );
 }
