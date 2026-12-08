@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isValidPromo, normalizePromo } from "@/lib/promo";
+import { saveOrder } from "@/lib/orderStore";
 import { BF_CATEGORIES, blackFridayDiscount } from "@/lib/blackFriday";
 import { SHIPPING_COST, FREE_SHIPPING_THRESHOLD } from "@/data/products";
 
@@ -333,6 +334,22 @@ export async function POST(req: NextRequest) {
       const body = await orderRes.json().catch(() => ({}));
       const msg = (body as { message?: string }).message ?? orderRes.statusText;
       return NextResponse.json({ error: `Resend (${orderRes.status}): ${msg}` }, { status: 500 });
+    }
+
+    // Keep a record for the weekly recap (never blocks the order). Orders mentioning "test" are not recorded.
+    const isTest = /test/i.test([contact.company, contact.firstName, contact.lastName, contact.city, contact.notes].join(" "));
+    if (!isTest) {
+      await saveOrder({
+        createdAt: new Date().toISOString(),
+        company: (contact.company || "").trim(),
+        name: `${contact.firstName} ${contact.lastName}`.trim(),
+        postalCode: (contact.postalCode || "").trim(),
+        city: (contact.city || "").trim(),
+        subtotal: payload.subtotal,
+        shipping: payload.shipping,
+        total: payload.total,
+        source: "app",
+      }).catch((e) => console.error("saveOrder failed:", e));
     }
 
     const confirmHtml = buildConfirmHtml(payload);
