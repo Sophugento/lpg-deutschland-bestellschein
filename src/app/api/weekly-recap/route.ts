@@ -63,6 +63,16 @@ function isTestOrder(o: OrderRecord) {
   return /test/i.test(`${o.company} ${o.name} ${o.city}`);
 }
 
+/** Orders placed by LPG colleagues: LPG email, LPG as company, or no company at the LPG office postal code (Frankfurt) */
+function isInternalOrder(o: OrderRecord) {
+  const company = o.company.trim();
+  return (
+    !!o.internal ||
+    /^lpg[\s-]*(deutschland|germany|switzerland|systems)?[\s-]*(gmbh)?$/i.test(company) ||
+    (o.postalCode === "60322" && (!company || /lpg/i.test(company)))
+  );
+}
+
 // ── Email ─────────────────────────────────────────────────────────────
 const LOGO_URL = "https://lpg-deutschland-bestellschein-de.vercel.app/lpg-mail-logo.png";
 const F = "font-family:Arial,Helvetica,sans-serif";
@@ -163,7 +173,7 @@ function buildRecapHtml(opts: { label: string; from: Date; to: Date; week: Order
       <tr><td class="px" style="padding:12px 36px 0">${monthKpis(stats(month), monthLabel)}</td></tr>
       <tr><td class="px" style="padding:32px 36px 0">${sectionTitle(`Détail de la semaine (${week.length})`)}${table}</td></tr>
       <tr><td class="px" style="padding:28px 36px 32px;${F};font-size:11px;line-height:16px;color:${MUTED}">
-        CA = montant HT des produits, hors frais de port, remises déduites, d'après les bons de commande envoyés (Allemagne et Autriche).
+        CA = montant HT des produits, hors frais de port, remises déduites, d'après les bons de commande envoyés (Allemagne et Autriche). Commandes internes LPG exclues.
       </td></tr>
     </table>
     <div style="${F};font-size:11px;color:${MUTED};padding-top:14px">LPG · Frankfurt</div>
@@ -191,7 +201,7 @@ export async function GET(req: NextRequest) {
   const from = previousThursday18(now);
   const monthStart = localToUtc(ln.y, ln.m, 1);
   const monthLabel = `${MONTHS[ln.m - 1]} ${ln.y}`;
-  const orders = (await listOrders(from < monthStart ? from : monthStart, now)).filter((o) => !isTestOrder(o));
+  const orders = (await listOrders(from < monthStart ? from : monthStart, now)).filter((o) => !isTestOrder(o) && !isInternalOrder(o));
   const week = orders.filter((o) => new Date(o.createdAt) >= from);
   const month = orders.filter((o) => new Date(o.createdAt) >= monthStart);
   const html = buildRecapHtml({ label: LABEL, from, to: now, week, month, monthLabel, test });

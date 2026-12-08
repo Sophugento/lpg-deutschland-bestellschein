@@ -348,6 +348,7 @@ export async function POST(req: NextRequest) {
         subtotal: payload.subtotal,
         shipping: payload.shipping,
         total: payload.total,
+        internal: /@lpg[a-z-]*\./i.test(contact.email),
         source: "app",
       }).catch((e) => console.error("saveOrder failed:", e));
     }

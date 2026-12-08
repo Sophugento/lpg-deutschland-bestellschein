@@ -11,6 +11,7 @@ export interface OrderRecord {
   subtotal: number; // net, products only (after discount, without shipping)
   shipping: number;
   total: number;
+  internal?: boolean; // ordered with an LPG email address (colleagues)
   source: "app" | "resend-backfill";
 }
 
